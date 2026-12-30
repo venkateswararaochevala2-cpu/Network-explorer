@@ -192,6 +192,29 @@ def communities(a):
     within=sum(int(a[i,j]) for i in range(n) for j in range(i+1,n) if labels[i]==labels[j])
     return labels,float(q),within
 
+def community_details(groups, edges):
+    """Describe each detected community using the actual graph edges."""
+    details = {}
+    for i, group in enumerate(groups):
+        if group not in details:
+            details[group] = {"id": group, "members": [], "internal_links": 0, "external_links": 0}
+        details[group]["members"].append(i)
+    bridges = []
+    for i, j in edges:
+        gi, gj = groups[i], groups[j]
+        if gi == gj:
+            details[gi]["internal_links"] += 1
+        else:
+            details[gi]["external_links"] += 1
+            details[gj]["external_links"] += 1
+            bridges.append([i, j])
+    for g in details.values():
+        n = len(g["members"])
+        g["member_count"] = n
+        possible = n * (n - 1) // 2
+        g["density"] = round_value(100 * g["internal_links"] / possible) if possible else None
+    return list(details.values()), bridges
+
 def round_value(x):
     return float(round(float(x),8))
 
@@ -213,6 +236,7 @@ def analyze(payload):
     nb=null_basis(reduced,pivots);lu,l,u_lu=lu_solve(m,z);jac,jac_n=iterative_solve(m,z);gs,gs_n=iterative_solve(m,z,True)
     q=gram_schmidt(a)
     eigen,lam,iterations=power_iteration(a);roots=root_analysis(a,s,t,lam);groups,mod,inside=communities(a)
+    details,bridges=community_details(groups,edges)
     u,sigma,vt=np.linalg.svd(a,full_matrices=False)
     low=np.zeros_like(a);full=np.zeros_like(a)
     # Rank-one sums explicitly reconstruct the SVD.
@@ -243,7 +267,7 @@ def analyze(payload):
       check("Root transformation",np.allclose(np.linalg.eigvalsh(np.array(roots["matrix"])+np.eye(len(roots["matrix"]))),roots["shifted"]),"Adding I shifts each eigenvalue by 1."),
       check("Reciprocal equation",roots["reciprocal"] is None or roots["reciprocal"]["residual"]<1e-6,"Nonzero spectral reciprocal roots satisfy the polynomial; empty graph is N/A."),
       check("SVD reconstruction",svd_err<1e-7,"Full rank-one sum reconstructs A."),
-      check("Community edge count",inside<=len(edges) and len(groups)==n,"Internal and external edges form the network."),
+      check("Community edge count",sum(g["internal_links"] for g in details)==inside and inside+len(bridges)==len(edges) and sum(g["external_links"] for g in details)==2*len(bridges) and sorted(i for g in details for i in g["members"])==list(range(n)),"Internal links plus links between groups equal the total connections."),
     ]
     return {
       "users":users,"edges":[list(e) for e in edges],"selected":s,"other":t,
@@ -256,7 +280,7 @@ def analyze(payload):
       "lu":as_list(lu),"jacobi":as_list(jac),"jacobi_iterations":jac_n,"gauss_seidel":as_list(gs),"gauss_seidel_iterations":gs_n,"root_analysis":roots,
       "dot":int(common),"cosine":round_value(common/den) if den else None,"orthogonal_basis":as_list(q),"orthogonality_error":orth_err,
       "eigen":as_list(eigen),"eigenvalue":round_value(lam),"iterations":iterations,"eigen_error":eig_err,
-      "groups":groups,"community_count":len(set(groups)),"modularity":round_value(mod),"inside":inside,"outside":len(edges)-inside,
+      "groups":groups,"community_count":len(set(groups)),"modularity":round_value(mod),"inside":inside,"outside":len(edges)-inside,"community_details":details,"bridge_edges":bridges,
       "singular":as_list(sigma),"svd_rank":k,"approximation":as_list(low),"energy":round_value(energy),"svd_error":svd_err,"approx_error":float(np.linalg.norm(a-low)),
       "checks":checks,"engine":"Python + NumPy"
     }
