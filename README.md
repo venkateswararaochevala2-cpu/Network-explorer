@@ -11,8 +11,17 @@ LG-10 Linear Algebra Engineering project. The app analyses an undirected, unweig
 
 ## Run and test
 Use Python 3.12+ and install NumPy: `python -m pip install -r requirements.txt`.
-Run `python -m unittest discover -s tests -v`.
+Run `python -m unittest discover -s tests -v` and `node tests/test_dashboard.cjs`.
 Vercel serves `index.html` and the Python function at `/api/analyze`. For a local site, use `python local_server.py` and open http://localhost:8000.
+
+## Website options
+
+- **Network**: add or remove users and connections, inspect a user, and see the network graph.
+- **Communities**: compare communities by member count, internal connections, or density. Highlight one community, inspect members, and see links between communities. Ties are shown for largest and most-connected groups.
+- **Top users**: compare users by direct connections (degree) and influence (eigenvector centrality). Equal scores share a rank.
+- **10 Modules** and **Verification & tests**: demonstrate the original syllabus and check Python calculations.
+
+Community membership, internal links, external links, and density come from the Python API. The browser sorts and displays those results.
 
 ## Ten syllabus modules
 1. Fields, scalars and connection vectors: real-valued NumPy arrays, addition, scaling.
